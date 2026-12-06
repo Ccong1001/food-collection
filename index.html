@@ -16,7 +16,7 @@
     <div class="mb-6">
       <p class="text-sm uppercase tracking-[0.2em] text-slate-500 font-semibold">VRI-Food intake</p>
       <h1 class="text-3xl font-bold text-slate-900">Capture Meal Evidence</h1>
-      <p class="text-sm text-slate-600 mt-1">One submission is one plate: the food one person ate at one meal. Form {{ formVersion }}.</p>
+      <p class="text-sm text-slate-600 mt-1">One submission is one dish: the food in your photo, plus the whole pot, tray or bought item it came from. Form {{ formVersion }}.</p>
     </div>
 
     <div v-if="configMissing" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -27,7 +27,7 @@
     </div>
 
     <div class="grid lg:grid-cols-12 gap-6">
-      <!-- Left column: codes, consent, photos -->
+      <!-- Left column: collector code, consent, photos -->
       <div class="lg:col-span-5 space-y-6">
         <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-4">
           <h2 class="text-lg font-semibold text-slate-900">You</h2>
@@ -35,12 +35,7 @@
             <label class="text-sm font-semibold text-slate-800">Collector code <span class="text-red-600">*</span></label>
             <input type="text" maxlength="32" v-model.trim="collectorId" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
                    class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800 focus:ring-2 focus:ring-slate-400 focus:border-slate-400" placeholder="The anonymous code you were given">
-          </div>
-          <div>
-            <label class="text-sm font-semibold text-slate-800">Household code <span class="text-red-600">*</span></label>
-            <input type="text" maxlength="32" v-model.trim="householdId" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
-                   class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800 focus:ring-2 focus:ring-slate-400 focus:border-slate-400" placeholder="People who live together use the same code">
-            <p class="text-xs text-slate-500 mt-1">Codes are case-sensitive and remembered on this device. Do not use your name.</p>
+            <p class="text-xs text-slate-500 mt-1">Case-sensitive and remembered on this device. Do not use your name.</p>
           </div>
           <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
             <p class="text-sm font-semibold text-slate-800 mb-1">Consent</p>
@@ -57,175 +52,138 @@
         <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-slate-900">Photos</h2>
-            <span class="text-xs font-semibold px-2 py-1 rounded bg-slate-100 text-slate-600">{{ images.length }}/2 minimum · 6 maximum</span>
+            <span class="text-xs font-semibold px-2 py-1 rounded bg-slate-100 text-slate-600">{{ images.length }}/6 · photo 1 required</span>
           </div>
           <label class="flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white cursor-pointer hover:bg-indigo-700 active:bg-indigo-800"
-                 :class="{ 'opacity-50 pointer-events-none': images.length >= 6 || isSubmitting }" @dragover.prevent @drop.prevent="handleFiles($event)">
+                 :class="{ 'opacity-50 pointer-events-none': images.length >= limits.maxPhotos || isSubmitting }" @dragover.prevent @drop.prevent="handleFiles($event)">
             <input type="file" accept="image/*" multiple class="hidden" @change="handleFiles($event)">
             <span aria-hidden="true">📷</span>
             <span>{{ compressing ? 'Preparing photos...' : 'Add photos' }}</span>
           </label>
-          <p class="mt-2 text-center text-xs text-slate-500">Add 2–6 photos of the same plate. Photo 1: <strong>without</strong> the calibration card, the way you would normally photograph your food. Photos 2–6: with the card in view. Keep faces out of the photos.</p>
+          <p class="mt-2 text-center text-xs text-slate-500">Photo 1 (required): <strong>without</strong> the calibration card, the way you would normally photograph your food. Photos 2–6 (optional): the same food with the card in view. Keep faces out of the photos.</p>
           <p v-if="photoError" class="mt-2 text-xs font-semibold text-red-600">{{ photoError }}</p>
 
-          <div v-if="images.length" class="space-y-3 mt-4">
-            <div v-for="(img, idx) in images" :key="img.uid" class="flex gap-3 border border-slate-200 rounded-lg p-2">
-              <div class="relative shrink-0">
-                <img :src="img.dataUrl" class="h-24 w-24 object-cover rounded-md border border-slate-200" alt="meal photo">
-                <div class="absolute bottom-1 left-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded">{{ formatKb(img.bytes) }}</div>
-              </div>
-              <div class="flex-1 min-w-0 space-y-2">
-                <div class="flex items-start justify-between gap-2">
-                  <p class="text-xs font-semibold text-slate-800">{{ idx === 0 ? 'Photo 1 · no card' : 'Photo ' + (idx + 1) + ' · with card' }}</p>
-                  <button type="button" @click="removeImage(idx)" :disabled="isSubmitting" class="text-slate-400 hover:text-red-600 text-sm" title="Remove photo">✕</button>
-                </div>
-                <div>
-                  <p class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">What does it show? <span class="text-red-600">*</span></p>
-                  <seg-choice :options="photoScopes" v-model="img.scope" small></seg-choice>
-                </div>
-                <div v-if="img.scope === 'whole_pot' && components.length > 1">
-                  <select v-model="img.componentUid" class="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm">
-                    <option value="">Which batch?</option>
-                    <option v-for="(c, ci) in components" :key="c.uid" :value="c.uid">Component {{ ci + 1 }}: {{ componentName(c) }}</option>
-                  </select>
-                </div>
-              </div>
+          <div v-if="images.length" class="grid grid-cols-3 gap-2 mt-4">
+            <div v-for="(img, idx) in images" :key="img.uid" class="relative">
+              <img :src="img.dataUrl" class="aspect-square w-full object-cover rounded-md border border-slate-200" alt="meal photo">
+              <div class="absolute top-1 left-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded">{{ idx === 0 ? '1 · no card' : (idx + 1) + ' · card' }}</div>
+              <div class="absolute bottom-1 left-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded">{{ formatKb(img.bytes) }}</div>
+              <button type="button" @click="removeImage(idx)" :disabled="isSubmitting" class="absolute top-1 right-1 bg-white/90 rounded px-1.5 text-slate-500 hover:text-red-600 text-sm" title="Remove photo">✕</button>
             </div>
           </div>
         </section>
       </div>
 
-      <!-- Right column: plate, components, submit -->
+      <!-- Right column: the dish, submit -->
       <div class="lg:col-span-7 space-y-6">
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-3">
+        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-4">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-lg font-semibold text-slate-900">The plate</h2>
-            <span class="text-[11px] text-slate-500 break-all text-right">{{ plate.plate_id || 'Plate ID: enter your collector code' }}</span>
+            <h2 class="text-lg font-semibold text-slate-900">The dish</h2>
+            <span class="text-[11px] text-slate-500 break-all text-right">{{ dish.dish_id || 'Dish ID: enter your collector code' }}</span>
           </div>
-          <weight-field label="Food on this plate (g)" v-model:grams="plate.weight_g" v-model:state="plate.weight_state"
-                        :options="weightStates" empty-state="not_measured" required></weight-field>
-          <p class="text-xs text-slate-500">Food only: weigh the plate with the food, then subtract the empty plate (or tare the scale with the plate on it).</p>
-        </section>
-
-        <section v-for="(comp, ci) in components" :key="comp.uid" class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-lg font-semibold text-slate-900">Component {{ ci + 1 }}</h2>
-            <button type="button" v-if="components.length > 1" @click="removeComponent(ci)" class="text-sm text-slate-400 hover:text-red-600">Remove</button>
+          <div>
+            <label class="text-sm font-semibold text-slate-800">Dish name <span class="text-red-600">*</span></label>
+            <input type="text" maxlength="200" v-model="dish.dish_name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800" placeholder="What you would call it, e.g. Chicken parmigiana">
           </div>
-          <seg-choice :options="componentKinds" v-model="comp.kind"></seg-choice>
-
-          <!-- Earlier batch (leftovers) -->
-          <div v-if="comp.kind === 'reuse_batch'" class="space-y-2">
-            <p class="text-xs text-slate-500">Leftovers or food from a batch you already recorded: link it here instead of recording it again.</p>
-            <select v-model="comp.reuse_batch_id" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm">
-              <option value="">Choose an earlier batch...</option>
-              <option v-for="b in myBatches" :key="b.batch_id" :value="b.batch_id">{{ b.dish_name }} · {{ b.saved_on }} · {{ b.batch_id }}</option>
+          <div>
+            <label class="text-sm font-semibold text-slate-800">Where did it come from? <span class="text-red-600">*</span></label>
+            <div class="mt-1"><seg-choice :options="sources" v-model="dish.source"></seg-choice></div>
+          </div>
+          <div>
+            <label class="text-sm font-semibold text-slate-800">Cooking method <span v-if="isHome" class="text-red-600">*</span></label>
+            <select v-model="dish.cooking_method" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800">
+              <option value="">{{ isHome ? 'Choose what you actually did...' : 'Not known / choose if you know...' }}</option>
+              <option v-for="m in cookingMethods" :key="m.value" :value="m.value">{{ m.label }}</option>
             </select>
-            <p v-if="!myBatches.length" class="text-xs text-amber-700">No earlier batches are saved on this device for this collector or household code. Batches are listed here after they have been submitted from this device.</p>
-          </div>
-
-          <!-- New batch -->
-          <div v-else class="space-y-4">
-            <p class="text-[11px] text-slate-500 break-all">Batch ID: {{ comp.batch_id || 'enter your collector code' }}</p>
-            <div>
-              <label class="text-sm font-semibold text-slate-800">Dish name <span class="text-red-600">*</span></label>
-              <input type="text" maxlength="200" v-model="comp.batch.dish_name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800" placeholder="What you would call it, e.g. Chicken parmigiana">
-            </div>
-            <div>
-              <label class="text-sm font-semibold text-slate-800">Where did it come from? <span class="text-red-600">*</span></label>
-              <div class="mt-1"><seg-choice :options="sources" v-model="comp.batch.source"></seg-choice></div>
-            </div>
-            <div>
-              <label class="text-sm font-semibold text-slate-800">Cooking method <span v-if="isHome(comp)" class="text-red-600">*</span></label>
-              <select v-model="comp.batch.cooking_method" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800">
-                <option value="">{{ isHome(comp) ? 'Choose what you actually did...' : 'Not known / choose if you know...' }}</option>
-                <option v-for="m in cookingMethods" :key="m.value" :value="m.value">{{ m.label }}</option>
-              </select>
-              <p class="text-xs text-slate-500 mt-1">Record what was actually done in the kitchen, not what the dish name suggests.</p>
-              <input v-if="comp.batch.cooking_method === 'other'" type="text" maxlength="100" v-model="comp.batch.cooking_method_other" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Describe the method">
-            </div>
-            <div class="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-3">
-              <weight-field label="Whole batch after cooking (g)" v-model:grams="comp.batch.cooked_weight_g" v-model:state="comp.batch.cooked_weight_state"
-                            :options="weightStates" empty-state="not_measured" required></weight-field>
-              <p class="text-xs text-slate-500"><strong>Weigh the empty pot first.</strong> Then weigh the pot with the food as soon as it is cooked (after draining) and subtract the empty pot. Food only.</p>
-              <div class="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <p class="text-xs font-semibold text-slate-700 mb-1">Liquid or oil poured off before weighing? <span v-if="isHome(comp)" class="text-red-600">*</span></p>
-                  <seg-choice :options="yesNo" v-model="comp.batch.drained" small></seg-choice>
-                </div>
-                <div>
-                  <p class="text-xs font-semibold text-slate-700 mb-1">Evenly mixed? <span class="text-red-600">*</span></p>
-                  <seg-choice :options="yesNo" v-model="comp.batch.evenly_mixed" small></seg-choice>
-                  <p class="text-[11px] text-slate-500 mt-1">Yes: one mixture, every plate has the same make-up (curry, soup, fried rice). No: parts served separately.</p>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <div>
-                  <h3 class="text-sm font-semibold text-slate-800">Ingredients</h3>
-                  <p class="text-xs text-slate-500">{{ ingredientSummary(comp) }}</p>
-                </div>
-                <button type="button" @click="addIngredient(comp)" class="text-sm font-semibold text-indigo-600 hover:text-indigo-700 whitespace-nowrap">+ Add row</button>
-              </div>
-              <p v-if="isHome(comp)" class="text-xs text-slate-500 mb-3">Home-cooked: weigh each ingredient <strong>before cooking</strong>, for the whole batch, and choose the raw or as-purchased food. Include water, stock and oil. If you did not weigh something, mark it Estimated or Unknown; never enter 0 for "not weighed".</p>
-              <p v-else-if="comp.batch.source" class="text-xs text-slate-500 mb-3">Bought food: list the ingredients you can identify. Mark weights Estimated or Unknown if you did not weigh them.</p>
-
-              <div class="space-y-3">
-                <div v-for="(row, ri) in comp.batch.ingredients" :key="row.uid" class="border border-slate-200 rounded-lg px-3 py-3 shadow-sm space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[11px] uppercase tracking-wide text-slate-500">Ingredient {{ ri + 1 }}</span>
-                    <button type="button" @click="removeIngredient(comp, ri)" :disabled="comp.batch.ingredients.length === 1" class="text-slate-400 hover:text-red-500 disabled:opacity-30" title="Remove row">✕</button>
-                  </div>
-                  <div>
-                    <label class="text-[11px] uppercase tracking-wide text-slate-500">As written, or as you would say it <span v-if="isHome(comp)" class="text-red-600">*</span></label>
-                    <input type="text" maxlength="300" v-model="row.raw_text" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm" placeholder='e.g. "2 medium onions", "oil for frying"'>
-                  </div>
-                  <div class="grid grid-cols-12 gap-2">
-                    <div class="col-span-12 md:col-span-6">
-                      <label class="text-[11px] uppercase tracking-wide text-slate-500">AUSNUT food</label>
-                      <select v-model="row.canonical" @change="selectCanonical(row)" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm">
-                        <option value="">Choose a food...</option>
-                        <option v-for="name in canonicalOptions" :key="name" :value="name">{{ name }}</option>
-                      </select>
-                    </div>
-                    <div class="col-span-12 md:col-span-6">
-                      <label class="text-[11px] uppercase tracking-wide text-slate-500">Description</label>
-                      <select v-model="row.food_key" @change="selectSupplement(row)" :disabled="!row.canonical" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm disabled:bg-slate-100">
-                        <option value="">Unknown / not sure</option>
-                        <option v-for="option in supplementsFor(row.canonical)" :key="option.food_key" :value="option.food_key">{{ option.supplement }}</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label class="text-[11px] uppercase tracking-wide text-slate-500">Note (brand, variety, or the food if it is not in the list)</label>
-                    <input type="text" maxlength="300" v-model="row.note" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm">
-                  </div>
-                  <weight-field label="Input weight (g)" v-model:grams="row.grams" v-model:state="row.grams_state"
-                                :options="ingredientStates" empty-state="unknown" required small></weight-field>
-                  <div class="flex flex-wrap gap-4 text-xs text-slate-600">
-                    <label class="inline-flex items-center gap-1"><input type="checkbox" v-model="row.drained"> Drained (poured off, not eaten)</label>
-                    <label class="inline-flex items-center gap-1"><input type="checkbox" v-model="row.bone_skin"> Weighed with bone or skin</label>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="border-t border-slate-200 pt-4">
-            <weight-field label="Amount of this component on the plate (g)" v-model:grams="comp.portion_g" v-model:state="comp.portion_state"
-                          :options="weightStates" empty-state="not_measured" :required="portionRequired(comp)"></weight-field>
-            <p class="text-xs text-slate-500 mt-1">{{ portionRequired(comp)
-              ? 'Needed: this plate is made of separately cooked parts (or the batch is not evenly mixed). Weigh how much of this component went on the plate.'
-              : 'Optional for a single evenly mixed batch: the plate weight above is enough.' }}</p>
+            <p class="text-xs text-slate-500 mt-1">Record what was actually done in the kitchen, not what the dish name suggests.</p>
+            <input v-if="dish.cooking_method === 'other'" type="text" maxlength="100" v-model="dish.cooking_method_other" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Describe the method">
           </div>
         </section>
 
-        <button type="button" @click="addComponent" :disabled="components.length >= limits.maxComponents || isSubmitting"
-                class="w-full rounded-xl border-2 border-dashed border-slate-300 py-3 text-sm font-semibold text-slate-600 hover:border-indigo-400 hover:text-indigo-700 disabled:opacity-50">
-          + Add a component (a separately cooked part, or leftovers)
-        </button>
+        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Ingredients <span v-if="isHome" class="text-red-600">*</span></h2>
+              <p class="text-xs text-slate-500">{{ ingredientSummary }}</p>
+            </div>
+            <button type="button" @click="addIngredient" class="text-sm font-semibold text-indigo-600 hover:text-indigo-700 whitespace-nowrap">+ Add row</button>
+          </div>
+          <p v-if="isHome" class="text-xs text-slate-500 mb-3">Home-cooked: weigh each ingredient <strong>before cooking</strong>, for the whole pot or tray, and choose the raw or as-purchased food. Include water, stock and oil. If you did not weigh something, mark it Estimated or Unknown; never enter 0 for "not weighed".</p>
+          <p v-else-if="dish.source" class="text-xs text-slate-500 mb-3">Bought food: ingredients are optional. List the ones you can identify, or remove the empty row.</p>
+
+          <div class="space-y-3">
+            <div v-for="(row, ri) in dish.ingredients" :key="row.uid" class="border border-slate-200 rounded-lg px-3 py-3 shadow-sm space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] uppercase tracking-wide text-slate-500">Ingredient {{ ri + 1 }}</span>
+                <button type="button" @click="removeIngredient(ri)" class="text-slate-400 hover:text-red-500" title="Remove row">✕</button>
+              </div>
+              <div>
+                <label class="text-[11px] uppercase tracking-wide text-slate-500">As written, or as you would say it <span v-if="isHome" class="text-red-600">*</span></label>
+                <input type="text" maxlength="300" v-model="row.raw_text" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm" placeholder='e.g. "2 medium onions", "oil for frying"'>
+              </div>
+              <div class="grid grid-cols-12 gap-2">
+                <div class="col-span-12 md:col-span-6">
+                  <label class="text-[11px] uppercase tracking-wide text-slate-500">AUSNUT food</label>
+                  <select v-model="row.canonical" @change="selectCanonical(row)" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm">
+                    <option value="">Choose a food...</option>
+                    <option v-for="name in canonicalOptions" :key="name" :value="name">{{ name }}</option>
+                  </select>
+                </div>
+                <div class="col-span-12 md:col-span-6">
+                  <label class="text-[11px] uppercase tracking-wide text-slate-500">Description</label>
+                  <select v-model="row.food_key" @change="selectSupplement(row)" :disabled="!row.canonical" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm disabled:bg-slate-100">
+                    <option value="">Unknown / not sure</option>
+                    <option v-for="option in supplementsFor(row.canonical)" :key="option.food_key" :value="option.food_key">{{ option.supplement }}</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="text-[11px] uppercase tracking-wide text-slate-500">Note (brand, variety, or the food if it is not in the list)</label>
+                <input type="text" maxlength="300" v-model="row.note" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm">
+              </div>
+              <weight-field label="Input weight (g)" v-model:grams="row.grams" v-model:state="row.grams_state"
+                            :options="ingredientStates" empty-state="unknown" required small></weight-field>
+              <div class="flex flex-wrap gap-4 text-xs text-slate-600">
+                <label class="inline-flex items-center gap-1"><input type="checkbox" v-model="row.drained"> Drained (poured off, not eaten)</label>
+                <label class="inline-flex items-center gap-1"><input type="checkbox" v-model="row.bone_skin"> Weighed with bone or skin</label>
+              </div>
+            </div>
+            <p v-if="!dish.ingredients.length" class="text-xs text-slate-500">No ingredients listed.</p>
+          </div>
+        </section>
+
+        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-5">
+          <h2 class="text-lg font-semibold text-slate-900">The whole pot and the photo</h2>
+          <div>
+            <p class="text-sm font-semibold text-slate-800 mb-1">How much of the whole pot, tray or item is in the photo? <span class="text-red-600">*</span></p>
+            <seg-choice :options="shareOptions" v-model="share.choice"></seg-choice>
+            <div v-if="share.choice === 'other'" class="mt-2 flex items-center gap-2 text-sm text-slate-700">
+              <input type="number" inputmode="numeric" min="1" step="1" v-model.number="share.numerator" class="w-20 border border-slate-300 rounded-md px-3 py-2 text-sm" aria-label="numerator">
+              <span>out of</span>
+              <input type="number" inputmode="numeric" min="1" step="1" v-model.number="share.denominator" class="w-20 border border-slate-300 rounded-md px-3 py-2 text-sm" aria-label="denominator">
+              <span>equal parts</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">Choose All if the photo shows everything that was cooked or bought.</p>
+          </div>
+          <div>
+            <weight-field label="Whole pot, tray or item after cooking (g)" v-model:grams="dish.cooked_weight_g" v-model:state="dish.cooked_weight_state"
+                          :options="weightStates"></weight-field>
+            <p class="text-xs text-slate-500 mt-1">Optional. <strong>Weigh the empty pot first.</strong> Then weigh the pot with the food as soon as it is cooked (after draining) and subtract the empty pot. Food only.</p>
+          </div>
+          <div>
+            <weight-field label="Food in the photo (g)" v-model:grams="dish.photo_food_weight_g" v-model:state="dish.photo_food_weight_state"
+                          :options="weightStates"></weight-field>
+            <p class="text-xs text-slate-500 mt-1">Optional. The food only, without the plate: weigh the plate with the food and subtract the empty plate (or tare the scale with the plate on it).</p>
+          </div>
+          <div>
+            <label class="text-sm font-semibold text-slate-800">Comment</label>
+            <textarea v-model="dish.comment" :maxlength="limits.comment" rows="3" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800"></textarea>
+            <div class="flex justify-between gap-2 text-xs text-slate-500">
+              <p>If parts were cooked separately and served in different amounts (more rice, less curry), say so here</p>
+              <span class="whitespace-nowrap">{{ dish.comment.length }}/{{ limits.comment }}</span>
+            </div>
+          </div>
+        </section>
 
         <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-3">
           <div v-if="shownErrors.length" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2">
@@ -245,7 +203,7 @@
           <button type="button" :disabled="isSubmitting || compressing" @click="submit"
                   class="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-slate-900 text-white px-5 py-3 rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
             <span v-if="isSubmitting" class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
-            <span>{{ isSubmitting ? 'Submitting...' : 'Submit this plate' }}</span>
+            <span>{{ isSubmitting ? 'Submitting...' : 'Submit this dish' }}</span>
           </button>
           <p class="text-xs text-slate-500">If submitting fails, your entries stay here so you can try again.</p>
         </section>
@@ -257,7 +215,6 @@
 const { createApp, ref, reactive, computed, watch, onMounted } = Vue;
 
 const CODES_KEY = 'vri_drive_codes_v1';
-const BATCHES_KEY = 'vri_drive_batches_v1';
 const MAX_SIDE = 1600;          // longest side after compression, in pixels
 const JPEG_QUALITY = 0.85;
 const SUBMIT_TIMEOUT_MS = 5 * 60 * 1000;
@@ -283,9 +240,9 @@ function today() {
   const d = new Date();
   return '' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
 }
-// <collector>-<yyyymmdd>-<4 chars>; plates add a 'p': <collector>-<yyyymmdd>-p<4 chars>
-function makeId(collector, isPlate) {
-  return CODE_RE.test(collector) ? `${collector}-${today()}-${isPlate ? 'p' : ''}${randomChars(4)}` : '';
+// <collector>-<yyyymmdd>-d<4 chars>
+function makeDishId(collector) {
+  return CODE_RE.test(collector) ? `${collector}-${today()}-d${randomChars(4)}` : '';
 }
 function numOrNull(v) {
   if (v === '' || v === null || v === undefined) return null;
@@ -330,16 +287,13 @@ async function compressImage(file) {
 
 const app = createApp({
   setup() {
-    const codes = readStore(CODES_KEY, {});
-    const collectorId = ref(codes.collector_id || '');
-    const householdId = ref(codes.household_id || '');
+    const collectorId = ref(readStore(CODES_KEY, {}).collector_id || '');
     const consent = ref(false);
     const prefilled = ref(false);
-    const plate = reactive({ plate_id: '', weight_g: '', weight_state: '' });
-    const components = ref([]);
+    const dish = reactive({});
+    const share = reactive({ choice: '', numerator: '', denominator: '' });
     const images = ref([]);
     const imageKeys = new Set();
-    const savedBatches = ref(readStore(BATCHES_KEY, []));
     const canonicalOptions = ref([]);
     const foodsByCanonical = new Map();
     const foodsError = ref('');
@@ -358,59 +312,32 @@ const app = createApp({
       return { uid: uid(), raw_text: '', canonical: '', food_key: '', food_name: '', note: '',
                grams: '', grams_state: '', drained: false, bone_skin: false };
     }
-    function newComponent() {
-      return { uid: uid(), kind: 'new_batch', batch_id: makeId(collectorId.value, false), reuse_batch_id: '',
-               portion_g: '', portion_state: '',
-               batch: { dish_name: '', source: '', cooking_method: '', cooking_method_other: '',
-                        cooked_weight_g: '', cooked_weight_state: '', drained: null, evenly_mixed: null,
-                        ingredients: [newRow()] } };
+    function clearDish() {
+      Object.assign(dish, {
+        dish_id: makeDishId(collectorId.value), dish_name: '', source: '', cooking_method: '', cooking_method_other: '',
+        ingredients: [newRow()], cooked_weight_g: '', cooked_weight_state: '',
+        photo_food_weight_g: '', photo_food_weight_state: '', comment: ''
+      });
+      Object.assign(share, { choice: '', numerator: '', denominator: '' });
     }
-    components.value = [newComponent()];
-    plate.plate_id = makeId(collectorId.value, true);
+    clearDish();
 
-    // IDs carry the collector code; regenerate when the code changes. They stay fixed
-    // across retries, so a retried plate is recognised by the server as the same plate.
+    // The dish ID carries the collector code; regenerate it when the code changes. It stays
+    // fixed across retries, so a retried dish is recognised by the server as the same dish.
     watch(collectorId, (c) => {
-      if (!plate.plate_id.startsWith(c + '-')) plate.plate_id = makeId(c, true);
-      components.value.forEach(comp => { if (!comp.batch_id.startsWith(c + '-')) comp.batch_id = makeId(c, false); });
-      writeStore(CODES_KEY, { collector_id: c, household_id: householdId.value });
+      if (!dish.dish_id.startsWith(c + '-')) dish.dish_id = makeDishId(c);
+      writeStore(CODES_KEY, { collector_id: c });
     });
-    watch(householdId, (h) => writeStore(CODES_KEY, { collector_id: collectorId.value, household_id: h }));
 
-    const myBatches = computed(() => savedBatches.value
-      .filter(b => (collectorId.value && b.collector_id === collectorId.value) || (householdId.value && b.household_id === householdId.value))
-      .slice().sort((a, b) => String(b.saved_at).localeCompare(String(a.saved_at))));
-
-    const isHome = (comp) => comp.batch.source === 'home_cooked';
-    function portionRequired(comp) {
-      return components.value.length > 1 || (comp.kind === 'new_batch' && comp.batch.evenly_mixed === false);
-    }
-    function componentName(comp) {
-      if (comp.kind === 'reuse_batch') {
-        const b = savedBatches.value.find(x => x.batch_id === comp.reuse_batch_id);
-        return b ? b.dish_name + ' (earlier batch)' : 'earlier batch';
-      }
-      return comp.batch.dish_name || 'new batch';
-    }
-    function batchIdOf(comp) {
-      return comp.kind === 'reuse_batch' ? comp.reuse_batch_id : comp.batch_id;
-    }
-    function ingredientSummary(comp) {
-      const rows = comp.batch.ingredients;
+    const isHome = computed(() => dish.source === 'home_cooked');
+    const ingredientSummary = computed(() => {
+      const rows = dish.ingredients;
       const total = rows.reduce((s, r) => s + (typeof r.grams === 'number' && r.grams_state !== 'unknown' ? r.grams : 0), 0);
       const unknown = rows.filter(r => r.grams_state === 'unknown').length;
       return `${rows.length} row${rows.length === 1 ? '' : 's'} · ${Math.round(total)} g entered` + (unknown ? ` · ${unknown} unknown` : '');
-    }
-
-    function addComponent() { components.value.push(newComponent()); }
-    function removeComponent(idx) {
-      const [gone] = components.value.splice(idx, 1);
-      images.value.forEach(img => { if (img.componentUid === gone.uid) img.componentUid = ''; });
-    }
-    function addIngredient(comp) { comp.batch.ingredients.push(newRow()); }
-    function removeIngredient(comp, idx) {
-      if (comp.batch.ingredients.length > 1) comp.batch.ingredients.splice(idx, 1);
-    }
+    });
+    function addIngredient() { dish.ingredients.push(newRow()); }
+    function removeIngredient(idx) { dish.ingredients.splice(idx, 1); }
 
     // ---- AUSNUT food list (static data/foods.json) ----
     async function loadFoods() {
@@ -446,7 +373,7 @@ const app = createApp({
     async function addFile(file, key) {
       const out = await compressImage(file);
       if (out.bytes > LIMITS.maxImageBytes) throw new Error('too large');
-      images.value.push({ uid: uid(), key, dataUrl: out.dataUrl, data: out.data, bytes: out.bytes, scope: '', componentUid: '' });
+      images.value.push({ uid: uid(), key, dataUrl: out.dataUrl, data: out.data, bytes: out.bytes });
       if (key) imageKeys.add(key);
     }
     async function handleFiles(event) {
@@ -477,82 +404,59 @@ const app = createApp({
     const formatKb = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB';
 
     // ---- The submission ----
+    function buildShare() {
+      if (!share.choice) return null;
+      const preset = SHARE_OPTIONS.find(o => o.value === share.choice && o.value !== 'other');
+      const n = preset ? preset.numerator : numOrNull(share.numerator);
+      const d = preset ? preset.denominator : numOrNull(share.denominator);
+      return { numerator: n, denominator: d, value: typeof n === 'number' && typeof d === 'number' && d > 0 ? n / d : null };
+    }
     function buildMeta() {
-      const comps = components.value;
       return {
         form_version: FORM_VERSION,
         collector_id: collectorId.value.trim(),
-        household_id: householdId.value.trim(),
         consent: { given: consent.value === true, version: CONSENT_VERSION },
         prefilled_from_analysis: prefilled.value,
         client_time: new Date().toISOString(),
         client_utc_offset_min: -new Date().getTimezoneOffset(),
-        plate: { plate_id: plate.plate_id, weight_g: numOrNull(plate.weight_g), weight_state: plate.weight_state || null },
-        components: comps.map(c => {
-          const base = { kind: c.kind, batch_id: batchIdOf(c) || null,
-                         portion_g: numOrNull(c.portion_g), portion_state: c.portion_state || null };
-          if (c.kind === 'reuse_batch') {
-            const b = savedBatches.value.find(x => x.batch_id === c.reuse_batch_id);
-            return { ...base, batch: null, reused_dish_name: b ? b.dish_name : null };
-          }
-          const b = c.batch;
-          return { ...base, batch: {
-            dish_name: b.dish_name.trim(),
-            source: b.source || null,
-            cooking_method: b.cooking_method || null,
-            cooking_method_other: b.cooking_method === 'other' ? blankOrText(b.cooking_method_other) : null,
-            cooked_weight_g: numOrNull(b.cooked_weight_g),
-            cooked_weight_state: b.cooked_weight_state || null,
-            drained: b.drained,
-            evenly_mixed: b.evenly_mixed,
-            ingredients: b.ingredients.map(r => ({
-              raw_text: blankOrText(r.raw_text),
-              canonical: blankOrText(r.canonical),
-              food_key: r.food_key || null,
-              food_name: blankOrText(r.food_name),
-              note: blankOrText(r.note),
-              grams: numOrNull(r.grams),
-              grams_state: r.grams_state || null,
-              drained: r.drained === true,
-              bone_skin: r.bone_skin === true
-            }))
-          } };
-        }),
-        photos: images.value.map((img, i) => {
-          // a whole-pot photo names its batch; with one component it is that component's batch
-          let comp = comps.find(c => c.uid === img.componentUid);
-          if (img.scope === 'whole_pot' && !comp && comps.length === 1) comp = comps[0];
-          return { scope: img.scope || null, batch_id: img.scope === 'whole_pot' && comp ? (batchIdOf(comp) || null) : null, with_card: i > 0 };
-        })
+        dish: {
+          dish_id: dish.dish_id,
+          dish_name: dish.dish_name.trim(),
+          source: dish.source || null,
+          cooking_method: dish.cooking_method || null,
+          cooking_method_other: dish.cooking_method === 'other' ? blankOrText(dish.cooking_method_other) : null,
+          ingredients: dish.ingredients.map(r => ({
+            raw_text: blankOrText(r.raw_text),
+            canonical: blankOrText(r.canonical),
+            food_key: r.food_key || null,
+            food_name: blankOrText(r.food_name),
+            note: blankOrText(r.note),
+            grams: numOrNull(r.grams),
+            grams_state: r.grams_state || null,
+            drained: r.drained === true,
+            bone_skin: r.bone_skin === true
+          })),
+          share_in_photo: buildShare(),
+          cooked_weight_g: numOrNull(dish.cooked_weight_g),
+          cooked_weight_state: dish.cooked_weight_state || null,
+          photo_food_weight_g: numOrNull(dish.photo_food_weight_g),
+          photo_food_weight_state: dish.photo_food_weight_state || null,
+          comment: blankOrText(dish.comment)
+        },
+        photos: images.value.map((img, i) => ({ with_card: i > 0 }))
       };
     }
 
     const liveErrors = computed(() => attempted.value ? validate(buildMeta()).errors : []);
     const shownErrors = computed(() => liveErrors.value.length ? liveErrors.value : serverErrors.value);
 
-    function rememberBatches(meta) {
-      const now = new Date().toISOString();
-      const fresh = meta.components.filter(c => c.kind === 'new_batch').map(c => ({
-        batch_id: c.batch_id, dish_name: c.batch.dish_name, source: c.batch.source,
-        cooking_method: c.batch.cooking_method, evenly_mixed: c.batch.evenly_mixed,
-        collector_id: meta.collector_id, household_id: meta.household_id,
-        saved_at: now, saved_on: now.slice(0, 10)
-      }));
-      const keep = savedBatches.value.filter(b => !fresh.some(f => f.batch_id === b.batch_id));
-      savedBatches.value = fresh.concat(keep).slice(0, 100);
-      writeStore(BATCHES_KEY, savedBatches.value);
-    }
-
     function resetForm() {
-      // codes are kept for the next plate; consent is asked again for every submission
+      // the collector code is kept for the next dish; consent is asked again for every submission
       images.value = [];
       imageKeys.clear();
       consent.value = false;
       prefilled.value = false;
-      plate.plate_id = makeId(collectorId.value, true);
-      plate.weight_g = '';
-      plate.weight_state = '';
-      components.value = [newComponent()];
+      clearDish();
       attempted.value = false;
     }
 
@@ -582,10 +486,11 @@ const app = createApp({
       isSubmitting.value = true;
       const started = Date.now();
       const sizeText = formatKb(payload.length);
-      progress.value = `Uploading ${images.value.length} photos (${sizeText})...`;
+      const count = images.value.length + (images.value.length === 1 ? ' photo' : ' photos');
+      progress.value = `Uploading ${count} (${sizeText})...`;
       const timer = setInterval(() => {
         const s = Math.round((Date.now() - started) / 1000);
-        progress.value = `Uploading ${images.value.length} photos (${sizeText}) and saving to Google Drive... ${s} s`;
+        progress.value = `Uploading ${count} (${sizeText}) and saving to Google Drive... ${s} s`;
       }, 1000);
       const controller = new AbortController();
       const abort = setTimeout(() => controller.abort(), SUBMIT_TIMEOUT_MS);
@@ -607,15 +512,14 @@ const app = createApp({
           return;
         }
         if (!data.submission_id) throw new Error('The server did not confirm the submission. Please try again.');
-        rememberBatches(meta);
-        message.value = `Saved: submission ${data.submission_id}, ${data.images_saved} photos`
-          + (data.duplicate ? ' (this plate had already been saved).' : '.') + ' The form is ready for the next plate.';
+        message.value = `Saved: submission ${data.submission_id}, ${data.images_saved} photo${data.images_saved === 1 ? '' : 's'}`
+          + (data.duplicate ? ' (this dish had already been saved).' : '.') + ' The form is ready for the next dish.';
         warnings.value = data.warnings || [];
         resetForm();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch (e) {
         serverErrors.value = [e.name === 'AbortError'
-          ? 'The upload took too long and was stopped. Check your connection and submit again; the same plate will not be saved twice.'
+          ? 'The upload took too long and was stopped. Check your connection and submit again; the same dish will not be saved twice.'
           : (e.message === 'Failed to fetch' || e.name === 'TypeError'
               ? 'Could not reach the server. Check your internet connection and submit again.'
               : (e.message || 'Submitting failed. Please try again.'))];
@@ -636,12 +540,11 @@ const app = createApp({
         sessionStorage.removeItem('rlhf_prefill');
         prefill = JSON.parse(raw);
       } catch (e) { return; }
-      const comp = components.value[0];
       const name = prefill.dishName || prefill.title;
-      if (name) comp.batch.dish_name = String(name).slice(0, 200);
-      if (prefill.totalWeight) plate.weight_g = Number(prefill.totalWeight) || '';
+      if (name) dish.dish_name = String(name).slice(0, LIMITS.dishName);
+      if (prefill.totalWeight) dish.photo_food_weight_g = Number(prefill.totalWeight) || '';
       if (Array.isArray(prefill.ingredients) && prefill.ingredients.length) {
-        comp.batch.ingredients = prefill.ingredients.slice(0, LIMITS.maxIngredients).map(item => ({
+        dish.ingredients = prefill.ingredients.slice(0, LIMITS.maxIngredients).map(item => ({
           ...newRow(),
           canonical: item.canonical || String(item.food_name || '').split(',')[0].trim(),
           food_key: item.food_key || '',
@@ -664,13 +567,11 @@ const app = createApp({
     return {
       formVersion: FORM_VERSION, consentText: CONSENT_TEXT, limits: LIMITS,
       weightStates: WEIGHT_STATES, ingredientStates: INGREDIENT_STATES, sources: SOURCES,
-      cookingMethods: COOKING_METHODS, photoScopes: PHOTO_SCOPES,
-      componentKinds: [{ value: 'new_batch', label: 'New batch' }, { value: 'reuse_batch', label: 'Earlier batch (leftovers)' }],
-      yesNo: [{ value: true, label: 'Yes' }, { value: false, label: 'No' }],
-      collectorId, householdId, consent, plate, components, images, myBatches,
+      cookingMethods: COOKING_METHODS, shareOptions: SHARE_OPTIONS,
+      collectorId, consent, dish, share, images,
       canonicalOptions, foodsError, photoError, compressing, isSubmitting, shownErrors, warnings, message, progress,
-      configMissing, isHome, portionRequired, componentName, ingredientSummary,
-      addComponent, removeComponent, addIngredient, removeIngredient, supplementsFor, selectCanonical, selectSupplement,
+      configMissing, isHome, ingredientSummary,
+      addIngredient, removeIngredient, supplementsFor, selectCanonical, selectSupplement,
       handleFiles, removeImage, formatKb, submit
     };
   }
@@ -692,7 +593,8 @@ app.component('seg-choice', {
     </div>`
 });
 
-// Grams plus how they were obtained. Choosing "Not measured"/"Unknown" clears and locks the grams.
+// Grams plus how they were obtained. Choosing "Unknown" (emptyState) clears and locks the grams.
+// An optional weight that was not taken is left empty; "Clear" empties both the grams and the state.
 app.component('weight-field', {
   props: { label: String, grams: null, state: null, options: Array, emptyState: String, required: Boolean, small: Boolean },
   emits: ['update:grams', 'update:state'],
@@ -700,6 +602,10 @@ app.component('weight-field', {
     pick(v) {
       this.$emit('update:state', v);
       if (v === this.emptyState) this.$emit('update:grams', '');
+    },
+    clear() {
+      this.$emit('update:state', '');
+      this.$emit('update:grams', '');
     },
     onInput(e) {
       const raw = e.target.value;
@@ -712,10 +618,13 @@ app.component('weight-field', {
         {{ label }} <span v-if="required" class="text-red-600">*</span>
       </label>
       <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
-        <input type="number" inputmode="decimal" min="0" step="any" :value="grams" @input="onInput" :disabled="state === emptyState"
-               :placeholder="state === emptyState ? 'left empty' : 'grams'"
+        <input type="number" inputmode="decimal" min="0" step="any" :value="grams" @input="onInput" :disabled="!!emptyState && state === emptyState"
+               :placeholder="!!emptyState && state === emptyState ? 'left empty' : 'grams'"
                class="w-full sm:w-36 border border-slate-300 rounded-md px-3 py-2 text-sm disabled:bg-slate-100">
-        <seg-choice :options="options" :model-value="state" @update:model-value="pick" small></seg-choice>
+        <div class="flex items-center gap-2">
+          <seg-choice :options="options" :model-value="state" @update:model-value="pick" small></seg-choice>
+          <button v-if="!required && (state || grams !== '')" type="button" @click="clear" class="text-xs text-slate-500 underline hover:text-slate-800">Clear</button>
+        </div>
       </div>
     </div>`
 });
