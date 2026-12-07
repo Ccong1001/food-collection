@@ -4,211 +4,331 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dishprint Data Collection</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <!-- SUBMIT_URL lives in config.js; the form rules come from validate.js (generated from apps_script/Code.gs) -->
   <script src="config.js"></script>
   <script src="validate.js"></script>
-  <style>[v-cloak]{display:none}</style>
+  <!-- The same look as the Dishprint analysis page: colours, cards, buttons and type -->
+  <style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e4e1da;
+    --accent: #2f6f4f; --accent-soft: #e5f0ea; --warn: #9a5b00; --warn-soft: #fbefd9;
+    --danger: #a23b2a; --danger-soft: #f8e6e2;
+    --radius: 14px; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151514; --card: #1f1f1d; --ink: #efede8; --muted: #a5a39d; --line: #34332f;
+      --accent: #7cc4a0; --accent-soft: #1f3329; --warn: #f0b45c; --warn-soft: #3a2e1a;
+      --danger: #f08b78; --danger-soft: #3a221d; --shadow: none; }
+  }
+  [v-cloak] { display: none; }
+  p { margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 18px 24px 6px; flex-wrap: wrap; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: .02em; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .right { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  main { max-width: 1240px; margin: 0 auto; padding: 4px 20px 40px; }
+  .intro { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+  .banner { border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px;
+    background: var(--warn-soft); color: var(--warn); }
+  .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+  .stack { display: grid; gap: 18px; }
+  @media (max-width: 1040px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 18px 20px; }
+  .card > * + * { margin-top: 16px; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .card-head .aside { font-size: 12px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+  h2 { font-size: 13px; letter-spacing: .06em; color: var(--muted); margin: 0; font-weight: 600; }
+  .label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+  .req { color: var(--danger); }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 5px 0 0; }
+  .card > .hint { margin-top: 10px; }
+  input[type=text], input[type=number], select, textarea { font: inherit; font-size: 14px; width: 100%; min-width: 0;
+    padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input:disabled, select:disabled { background: var(--bg); color: var(--muted); }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+  textarea { resize: vertical; }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    padding: 8px 14px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; padding: 10px 22px; }
+  button.link { border: none; background: none; color: var(--accent); padding: 2px 0; text-decoration: underline;
+    text-underline-offset: 2px; font-size: 13px; }
+  button.ghost { border-color: transparent; background: none; color: var(--muted); padding: 2px 8px; }
+  button.ghost:hover { color: var(--danger); }
+  button.small { padding: 5px 12px; font-size: 14px; white-space: nowrap; }
+  /* consent and other boxed notes */
+  .box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+  .box .t { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+  .box ul { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); }
+  .box li + li { margin-top: 3px; }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+  .check input { margin-top: 3px; }
+  .box .check { margin-top: 10px; }
+  /* photos */
+  .pill { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft);
+    color: var(--accent); white-space: nowrap; }
+  .drop { display: block; border: 1.5px dashed var(--line); border-radius: 12px; padding: 16px; text-align: center; cursor: pointer; }
+  .drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .drop.off { opacity: .5; pointer-events: none; }
+  .drop .btn { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: #fff; font-weight: 600;
+    border-radius: 10px; padding: 10px 22px; }
+  .drop .hint { display: block; margin-top: 10px; }
+  .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+  .error-text { color: var(--danger); font-size: 13px; font-weight: 600; }
+  .thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .thumb { position: relative; }
+  .thumb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+  .thumb .tag { position: absolute; left: 5px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; line-height: 1.4;
+    padding: 1px 6px; border-radius: 6px; }
+  .thumb .tag.top { top: 5px; } .thumb .tag.bottom { bottom: 5px; }
+  .thumb .x { position: absolute; top: 5px; right: 5px; border: none; border-radius: 6px; padding: 0 7px; font-size: 13px;
+    background: rgba(255,255,255,.92); color: #555; }
+  .thumb .x:hover { color: var(--danger); }
+  /* choices shown as buttons: easier to tap than radio buttons */
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { padding: 6px 13px; border-radius: 999px; color: var(--muted); font-size: 14px; }
+  .seg button:hover { border-color: var(--accent); }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .seg.small button { padding: 3px 11px; font-size: 13px; }
+  /* ingredients */
+  .ing-summary { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .ing { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 12px; }
+  .ing + .ing { margin-top: 10px; }
+  .ing-head { display: flex; justify-content: space-between; align-items: center; }
+  .ing-head span { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+  .small-label { display: block; font-size: 12.5px; color: var(--muted); margin: 9px 0 3px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; }
+  .flags { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .flags label { display: inline-flex; gap: 6px; align-items: center; }
+  /* a weight and how it was taken */
+  .wf-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .wf-row input[type=number] { width: 9em; }
+  .frac { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+  .frac input[type=number] { width: 5em; }
+  .count-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+  /* submitting */
+  .msg { border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+  .msg .t { font-weight: 600; margin: 0; }
+  .msg ul { margin: 4px 0 0; padding-left: 18px; }
+  .msg-error { background: var(--danger-soft); color: var(--danger); }
+  .msg-warn { background: var(--warn-soft); color: var(--warn); }
+  .ok { color: var(--accent); font-weight: 600; }
+  .status { color: var(--muted); font-size: 13px; }
+  .submit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  .spin { width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%;
+    animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 700px) {
+    header { padding: 14px 16px 4px; } main { padding: 4px 12px 32px; } .card { padding: 14px; }
+    .two { grid-template-columns: minmax(0, 1fr); }
+    .wf-row input[type=number] { width: 100%; }
+    .submit { width: 100%; }
+    /* 16 px stops phones from zooming in on a field when it is tapped */
+    input[type=text], input[type=number], select, textarea { font-size: 16px; }
+  }
+  </style>
 </head>
-<body class="bg-slate-100 min-h-screen">
-  <div id="app" v-cloak class="max-w-6xl mx-auto px-4 py-8 md:py-10">
-    <div class="mb-6">
-      <p class="text-sm uppercase tracking-[0.2em] text-slate-500 font-semibold">Dishprint data collection</p>
-      <h1 class="text-3xl font-bold text-slate-900">Capture Meal Evidence</h1>
-      <p class="text-sm text-slate-600 mt-1">One submission is one dish: the food in your photo, plus the whole pot, tray or bought item it came from. Form {{ formVersion }}.</p>
-    </div>
+<body>
+  <div id="app" v-cloak>
+    <header>
+      <h1>Dishprint</h1><span class="sub">Data collection</span>
+      <span class="right">Form {{ formVersion }}</span>
+    </header>
+    <main>
+    <p class="intro">One submission is one dish: the food in your photo, plus the whole pot, tray or bought item it came from.</p>
 
-    <div v-if="configMissing" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <div v-if="configMissing" class="banner">
       This page is not connected yet: set <code>SUBMIT_URL</code> in <code>config.js</code> (see DEPLOY.md).
     </div>
-    <div v-if="foodsError" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      {{ foodsError }}
-    </div>
+    <div v-if="foodsError" class="banner">{{ foodsError }}</div>
 
-    <div class="grid lg:grid-cols-12 gap-6">
+    <div class="cols">
       <!-- Left column: collector code, consent, photos -->
-      <div class="lg:col-span-5 space-y-6">
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-4">
-          <h2 class="text-lg font-semibold text-slate-900">You</h2>
+      <div class="stack">
+        <section class="card">
+          <h2>You</h2>
           <div>
-            <label class="text-sm font-semibold text-slate-800">Collector code <span class="text-red-600">*</span></label>
-            <input type="text" maxlength="32" v-model.trim="collectorId" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
-                   class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800 focus:ring-2 focus:ring-slate-400 focus:border-slate-400" placeholder="The anonymous code you were given">
-            <p class="text-xs text-slate-500 mt-1">Case-sensitive and remembered on this device. Do not use your name.</p>
+            <label class="label" for="collector">Collector code <span class="req">*</span></label>
+            <input id="collector" type="text" maxlength="32" v-model.trim="collectorId" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"
+                   placeholder="The anonymous code you were given">
+            <p class="hint">Case-sensitive and remembered on this device. Do not use your name.</p>
           </div>
-          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <p class="text-sm font-semibold text-slate-800 mb-1">Consent</p>
-            <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
+          <div class="box">
+            <p class="t">Consent</p>
+            <ul>
               <li v-for="line in consentText" :key="line">{{ line }}</li>
             </ul>
-            <label class="mt-3 flex items-start gap-2 text-sm text-slate-800">
-              <input type="checkbox" v-model="consent" class="mt-1 h-4 w-4">
-              <span>I have read this and agree. <span class="text-red-600">*</span></span>
+            <label class="check">
+              <input type="checkbox" v-model="consent">
+              <span>I have read this and agree. <span class="req">*</span></span>
             </label>
           </div>
         </section>
 
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-lg font-semibold text-slate-900">Photos</h2>
-            <span class="text-xs font-semibold px-2 py-1 rounded bg-slate-100 text-slate-600">{{ images.length }}/6 · photo 1 required</span>
+        <section class="card">
+          <div class="card-head">
+            <h2>Photos</h2>
+            <span class="pill">{{ images.length }}/6 · photo 1 required</span>
           </div>
-          <label class="flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-3 text-sm font-semibold text-white cursor-pointer hover:bg-indigo-700 active:bg-indigo-800"
-                 :class="{ 'opacity-50 pointer-events-none': images.length >= limits.maxPhotos || isSubmitting }" @dragover.prevent @drop.prevent="handleFiles($event)">
-            <input type="file" accept="image/*" multiple class="hidden" @change="handleFiles($event)">
-            <span aria-hidden="true">📷</span>
-            <span>{{ compressing ? 'Preparing photos...' : 'Add photos' }}</span>
+          <label class="drop" :class="{ off: images.length >= limits.maxPhotos || isSubmitting }" @dragover.prevent @drop.prevent="handleFiles($event)">
+            <input type="file" accept="image/*" multiple class="file-input" @change="handleFiles($event)">
+            <span class="btn"><span aria-hidden="true">📷</span><span>{{ compressing ? 'Preparing photos...' : 'Add photos' }}</span></span>
+            <span class="hint">Photo 1 (required): <strong>without</strong> the calibration card, the way you would normally photograph your food. Photos 2–6 (optional): the same food with the card in view. Keep faces out of the photos.</span>
           </label>
-          <p class="mt-2 text-center text-xs text-slate-500">Photo 1 (required): <strong>without</strong> the calibration card, the way you would normally photograph your food. Photos 2–6 (optional): the same food with the card in view. Keep faces out of the photos.</p>
-          <p v-if="photoError" class="mt-2 text-xs font-semibold text-red-600">{{ photoError }}</p>
+          <p v-if="photoError" class="error-text">{{ photoError }}</p>
 
-          <div v-if="images.length" class="grid grid-cols-3 gap-2 mt-4">
-            <div v-for="(img, idx) in images" :key="img.uid" class="relative">
-              <img :src="img.dataUrl" class="aspect-square w-full object-cover rounded-md border border-slate-200" alt="meal photo">
-              <div class="absolute top-1 left-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded">{{ idx === 0 ? '1 · no card' : (idx + 1) + ' · card' }}</div>
-              <div class="absolute bottom-1 left-1 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded">{{ formatKb(img.bytes) }}</div>
-              <button type="button" @click="removeImage(idx)" :disabled="isSubmitting" class="absolute top-1 right-1 bg-white/90 rounded px-1.5 text-slate-500 hover:text-red-600 text-sm" title="Remove photo">✕</button>
+          <div v-if="images.length" class="thumbs">
+            <div v-for="(img, idx) in images" :key="img.uid" class="thumb">
+              <img :src="img.dataUrl" alt="meal photo">
+              <span class="tag top">{{ idx === 0 ? '1 · no card' : (idx + 1) + ' · card' }}</span>
+              <span class="tag bottom">{{ formatKb(img.bytes) }}</span>
+              <button type="button" @click="removeImage(idx)" :disabled="isSubmitting" class="x" title="Remove photo">✕</button>
             </div>
           </div>
         </section>
       </div>
 
       <!-- Right column: the dish, submit -->
-      <div class="lg:col-span-7 space-y-6">
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="text-lg font-semibold text-slate-900">The dish</h2>
-            <span class="text-[11px] text-slate-500 break-all text-right">{{ dish.dish_id || 'Dish ID: enter your collector code' }}</span>
+      <div class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h2>The dish</h2>
+            <span class="aside">{{ dish.dish_id || 'Dish ID: enter your collector code' }}</span>
           </div>
           <div>
-            <label class="text-sm font-semibold text-slate-800">Dish name <span class="text-red-600">*</span></label>
-            <input type="text" maxlength="200" v-model="dish.dish_name" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800" placeholder="What you would call it, e.g. Chicken parmigiana">
+            <label class="label" for="dishName">Dish name <span class="req">*</span></label>
+            <input id="dishName" type="text" maxlength="200" v-model="dish.dish_name" placeholder="What you would call it, e.g. Chicken parmigiana">
           </div>
           <div>
-            <label class="text-sm font-semibold text-slate-800">Where did it come from? <span class="text-red-600">*</span></label>
-            <div class="mt-1"><seg-choice :options="sources" v-model="dish.source"></seg-choice></div>
+            <span class="label">Where did it come from? <span class="req">*</span></span>
+            <seg-choice :options="sources" v-model="dish.source"></seg-choice>
           </div>
           <div>
-            <label class="text-sm font-semibold text-slate-800">Cooking method <span v-if="isHome" class="text-red-600">*</span></label>
-            <select v-model="dish.cooking_method" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-800">
+            <label class="label" for="method">Cooking method <span v-if="isHome" class="req">*</span></label>
+            <select id="method" v-model="dish.cooking_method">
               <option value="">{{ isHome ? 'Choose what you actually did...' : 'Not known / choose if you know...' }}</option>
               <option v-for="m in cookingMethods" :key="m.value" :value="m.value">{{ m.label }}</option>
             </select>
-            <p class="text-xs text-slate-500 mt-1">Record what was actually done in the kitchen, not what the dish name suggests.</p>
-            <input v-if="dish.cooking_method === 'other'" type="text" maxlength="100" v-model="dish.cooking_method_other" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Describe the method">
+            <p class="hint">Record what was actually done in the kitchen, not what the dish name suggests.</p>
+            <input v-if="dish.cooking_method === 'other'" type="text" maxlength="100" v-model="dish.cooking_method_other" style="margin-top: 8px" placeholder="Describe the method">
           </div>
         </section>
 
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-          <div class="flex items-center justify-between mb-2">
+        <section class="card">
+          <div class="card-head">
             <div>
-              <h2 class="text-lg font-semibold text-slate-900">Ingredients <span v-if="isHome" class="text-red-600">*</span></h2>
-              <p class="text-xs text-slate-500">{{ ingredientSummary }}</p>
+              <h2>Ingredients <span v-if="isHome" class="req">*</span></h2>
+              <p class="ing-summary">{{ ingredientSummary }}</p>
             </div>
-            <button type="button" @click="addIngredient" class="text-sm font-semibold text-indigo-600 hover:text-indigo-700 whitespace-nowrap">+ Add row</button>
+            <button type="button" @click="addIngredient" class="small">+ Add row</button>
           </div>
-          <p v-if="isHome" class="text-xs text-slate-500 mb-3">Home-cooked: weigh each ingredient <strong>before cooking</strong>, for the whole pot or tray, and choose the raw or as-purchased food. Include water, stock and oil. If you did not weigh something, mark it Estimated or Unknown; never enter 0 for "not weighed".</p>
-          <p v-else-if="dish.source" class="text-xs text-slate-500 mb-3">Bought food: ingredients are optional. List the ones you can identify, or remove the empty row.</p>
+          <p v-if="isHome" class="hint">Home-cooked: weigh each ingredient <strong>before cooking</strong>, for the whole pot or tray, and choose the raw or as-purchased food. Include water, stock and oil. If you did not weigh something, mark it Estimated or Unknown; never enter 0 for "not weighed".</p>
+          <p v-else-if="dish.source" class="hint">Bought food: ingredients are optional. List the ones you can identify, or remove the empty row.</p>
 
-          <div class="space-y-3">
-            <div v-for="(row, ri) in dish.ingredients" :key="row.uid" class="border border-slate-200 rounded-lg px-3 py-3 shadow-sm space-y-2">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] uppercase tracking-wide text-slate-500">Ingredient {{ ri + 1 }}</span>
-                <button type="button" @click="removeIngredient(ri)" class="text-slate-400 hover:text-red-500" title="Remove row">✕</button>
+          <div>
+            <div v-for="(row, ri) in dish.ingredients" :key="row.uid" class="ing">
+              <div class="ing-head">
+                <span>Ingredient {{ ri + 1 }}</span>
+                <button type="button" @click="removeIngredient(ri)" class="ghost" title="Remove row">✕</button>
               </div>
-              <div>
-                <label class="text-[11px] uppercase tracking-wide text-slate-500">As written, or as you would say it <span v-if="isHome" class="text-red-600">*</span></label>
-                <input type="text" maxlength="300" v-model="row.raw_text" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm" placeholder='e.g. "2 medium onions", "oil for frying"'>
-              </div>
-              <div class="grid grid-cols-12 gap-2">
-                <div class="col-span-12 md:col-span-6">
-                  <label class="text-[11px] uppercase tracking-wide text-slate-500">AUSNUT food</label>
-                  <select v-model="row.canonical" @change="selectCanonical(row)" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm">
+              <label class="small-label">As written, or as you would say it <span v-if="isHome" class="req">*</span></label>
+              <input type="text" maxlength="300" v-model="row.raw_text" placeholder='e.g. "2 medium onions", "oil for frying"'>
+              <div class="two">
+                <div>
+                  <label class="small-label">AUSNUT food</label>
+                  <select v-model="row.canonical" @change="selectCanonical(row)">
                     <option value="">Choose a food...</option>
                     <option v-for="name in canonicalOptions" :key="name" :value="name">{{ name }}</option>
                   </select>
                 </div>
-                <div class="col-span-12 md:col-span-6">
-                  <label class="text-[11px] uppercase tracking-wide text-slate-500">Description</label>
-                  <select v-model="row.food_key" @change="selectSupplement(row)" :disabled="!row.canonical" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm disabled:bg-slate-100">
+                <div>
+                  <label class="small-label">Description</label>
+                  <select v-model="row.food_key" @change="selectSupplement(row)" :disabled="!row.canonical">
                     <option value="">Unknown / not sure</option>
                     <option v-for="option in supplementsFor(row.canonical)" :key="option.food_key" :value="option.food_key">{{ option.supplement }}</option>
                   </select>
                 </div>
               </div>
-              <div>
-                <label class="text-[11px] uppercase tracking-wide text-slate-500">Note (brand, variety, or the food if it is not in the list)</label>
-                <input type="text" maxlength="300" v-model="row.note" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm">
-              </div>
+              <label class="small-label">Note (brand, variety, or the food if it is not in the list)</label>
+              <input type="text" maxlength="300" v-model="row.note">
               <weight-field label="Input weight (g)" v-model:grams="row.grams" v-model:state="row.grams_state"
                             :options="ingredientStates" empty-state="unknown" required small></weight-field>
-              <div class="flex flex-wrap gap-4 text-xs text-slate-600">
-                <label class="inline-flex items-center gap-1"><input type="checkbox" v-model="row.drained"> Drained (poured off, not eaten)</label>
-                <label class="inline-flex items-center gap-1"><input type="checkbox" v-model="row.bone_skin"> Weighed with bone or skin</label>
+              <div class="flags">
+                <label><input type="checkbox" v-model="row.drained"> Drained (poured off, not eaten)</label>
+                <label><input type="checkbox" v-model="row.bone_skin"> Weighed with bone or skin</label>
               </div>
             </div>
-            <p v-if="!dish.ingredients.length" class="text-xs text-slate-500">No ingredients listed.</p>
+            <p v-if="!dish.ingredients.length" class="hint">No ingredients listed.</p>
           </div>
         </section>
 
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-5">
-          <h2 class="text-lg font-semibold text-slate-900">The whole pot and the photo</h2>
+        <section class="card">
+          <h2>The whole pot and the photo</h2>
           <div>
-            <p class="text-sm font-semibold text-slate-800 mb-1">How much of the whole pot, tray or item is in the photo? <span class="text-red-600">*</span></p>
+            <span class="label">How much of the whole pot, tray or item is in the photo? <span class="req">*</span></span>
             <seg-choice :options="shareOptions" v-model="share.choice"></seg-choice>
-            <div v-if="share.choice === 'other'" class="mt-2 flex items-center gap-2 text-sm text-slate-700">
-              <input type="number" inputmode="numeric" min="1" step="1" v-model.number="share.numerator" class="w-20 border border-slate-300 rounded-md px-3 py-2 text-sm" aria-label="numerator">
+            <div v-if="share.choice === 'other'" class="frac">
+              <input type="number" inputmode="numeric" min="1" step="1" v-model.number="share.numerator" aria-label="numerator">
               <span>out of</span>
-              <input type="number" inputmode="numeric" min="1" step="1" v-model.number="share.denominator" class="w-20 border border-slate-300 rounded-md px-3 py-2 text-sm" aria-label="denominator">
+              <input type="number" inputmode="numeric" min="1" step="1" v-model.number="share.denominator" aria-label="denominator">
               <span>equal parts</span>
             </div>
-            <p class="text-xs text-slate-500 mt-1">Choose All if the photo shows everything that was cooked or bought.</p>
+            <p class="hint">Choose All if the photo shows everything that was cooked or bought.</p>
           </div>
           <div>
             <weight-field label="Whole pot, tray or item after cooking (g)" v-model:grams="dish.cooked_weight_g" v-model:state="dish.cooked_weight_state"
                           :options="weightStates"></weight-field>
-            <p class="text-xs text-slate-500 mt-1">Optional. <strong>Weigh the empty pot first.</strong> Then weigh the pot with the food as soon as it is cooked (after draining) and subtract the empty pot. Food only.</p>
+            <p class="hint">Optional. <strong>Weigh the empty pot first.</strong> Then weigh the pot with the food as soon as it is cooked (after draining) and subtract the empty pot. Food only.</p>
           </div>
           <div>
             <weight-field label="Food in the photo (g)" v-model:grams="dish.photo_food_weight_g" v-model:state="dish.photo_food_weight_state"
                           :options="weightStates"></weight-field>
-            <p class="text-xs text-slate-500 mt-1">Optional. The food only, without the plate: weigh the plate with the food and subtract the empty plate (or tare the scale with the plate on it).</p>
+            <p class="hint">Optional. The food only, without the plate: weigh the plate with the food and subtract the empty plate (or tare the scale with the plate on it).</p>
           </div>
           <div>
-            <label class="text-sm font-semibold text-slate-800">Comment</label>
-            <textarea v-model="dish.comment" :maxlength="limits.comment" rows="3" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800"></textarea>
-            <div class="flex justify-between gap-2 text-xs text-slate-500">
-              <p>If parts were cooked separately and served in different amounts (more rice, less curry), say so here</p>
-              <span class="whitespace-nowrap">{{ dish.comment.length }}/{{ limits.comment }}</span>
+            <label class="label" for="comment">Comment</label>
+            <textarea id="comment" v-model="dish.comment" :maxlength="limits.comment" rows="3"></textarea>
+            <div class="count-row">
+              <span>If parts were cooked separately and served in different amounts (more rice, less curry), say so here</span>
+              <span style="white-space: nowrap">{{ dish.comment.length }}/{{ limits.comment }}</span>
             </div>
           </div>
         </section>
 
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-3">
-          <div v-if="shownErrors.length" class="rounded-lg border border-red-200 bg-red-50 px-3 py-2">
-            <p class="text-sm font-semibold text-red-700">Please fix the following:</p>
-            <ul class="list-disc pl-5 text-sm text-red-700 space-y-0.5">
+        <section class="card">
+          <div v-if="shownErrors.length" class="msg msg-error">
+            <p class="t">Please fix the following:</p>
+            <ul>
               <li v-for="e in shownErrors" :key="e">{{ e }}</li>
             </ul>
           </div>
-          <div v-if="warnings.length" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2">
-            <p class="text-sm font-semibold text-amber-800">Saved with these notes:</p>
-            <ul class="list-disc pl-5 text-sm text-amber-800 space-y-0.5">
+          <div v-if="warnings.length" class="msg msg-warn">
+            <p class="t">Saved with these notes:</p>
+            <ul>
               <li v-for="w in warnings" :key="w">{{ w }}</li>
             </ul>
           </div>
-          <p v-if="message" class="text-green-700 font-semibold">{{ message }}</p>
-          <p v-if="progress" class="text-sm text-slate-600">{{ progress }}</p>
-          <button type="button" :disabled="isSubmitting || compressing" @click="submit"
-                  class="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-slate-900 text-white px-5 py-3 rounded-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
-            <span v-if="isSubmitting" class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
-            <span>{{ isSubmitting ? 'Submitting...' : 'Submit this dish' }}</span>
-          </button>
-          <p class="text-xs text-slate-500">If submitting fails, your entries stay here so you can try again.</p>
+          <p v-if="message" class="ok">{{ message }}</p>
+          <p v-if="progress" class="status">{{ progress }}</p>
+          <div>
+            <button type="button" :disabled="isSubmitting || compressing" @click="submit" class="primary submit">
+              <span v-if="isSubmitting" class="spin"></span>
+              <span>{{ isSubmitting ? 'Submitting...' : 'Submit this dish' }}</span>
+            </button>
+            <p class="hint">If submitting fails, your entries stay here so you can try again.</p>
+          </div>
         </section>
       </div>
     </div>
+    </main>
   </div>
 
 <script>
@@ -582,12 +702,9 @@ app.component('seg-choice', {
   props: { options: Array, modelValue: null, small: Boolean },
   emits: ['update:modelValue'],
   template: `
-    <div class="flex flex-wrap gap-1.5" role="radiogroup">
+    <div :class="['seg', { small }]" role="radiogroup">
       <button v-for="o in options" :key="String(o.value)" type="button" role="radio" :aria-checked="modelValue === o.value"
-              @click="$emit('update:modelValue', o.value)"
-              :class="[small ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-sm',
-                       'rounded-md border font-medium',
-                       modelValue === o.value ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 text-slate-700 hover:border-slate-500']">
+              @click="$emit('update:modelValue', o.value)" :class="{ on: modelValue === o.value }">
         {{ o.label }}
       </button>
     </div>`
@@ -614,17 +731,14 @@ app.component('weight-field', {
   },
   template: `
     <div>
-      <label :class="small ? 'text-[11px] uppercase tracking-wide text-slate-500' : 'text-sm font-semibold text-slate-800'">
-        {{ label }} <span v-if="required" class="text-red-600">*</span>
+      <label :class="small ? 'small-label' : 'label'">
+        {{ label }} <span v-if="required" class="req">*</span>
       </label>
-      <div class="mt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+      <div class="wf-row">
         <input type="number" inputmode="decimal" min="0" step="any" :value="grams" @input="onInput" :disabled="!!emptyState && state === emptyState"
-               :placeholder="!!emptyState && state === emptyState ? 'left empty' : 'grams'"
-               class="w-full sm:w-36 border border-slate-300 rounded-md px-3 py-2 text-sm disabled:bg-slate-100">
-        <div class="flex items-center gap-2">
-          <seg-choice :options="options" :model-value="state" @update:model-value="pick" small></seg-choice>
-          <button v-if="!required && (state || grams !== '')" type="button" @click="clear" class="text-xs text-slate-500 underline hover:text-slate-800">Clear</button>
-        </div>
+               :placeholder="!!emptyState && state === emptyState ? 'left empty' : 'grams'">
+        <seg-choice :options="options" :model-value="state" @update:model-value="pick" small></seg-choice>
+        <button v-if="!required && (state || grams !== '')" type="button" @click="clear" class="link">Clear</button>
       </div>
     </div>`
 });
