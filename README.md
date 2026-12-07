@@ -1,6 +1,6 @@
-# VRI-Food data collection page
+# Dishprint data collection page
 
-Static page for the VRI-Food weighed-meal data collection. Submissions go to a Google Apps Script web app that stores them in the project's Google Drive; this repository holds only the page.
+Static page for the Dishprint weighed-meal data collection. Submissions go to a Google Apps Script web app that stores them in the project's Google Drive; this repository holds only the page.
 
 - `index.html`: the form (batches and plates, photos, consent).
 - `config.js`: the submission URL.
