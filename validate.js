@@ -2,11 +2,14 @@
 // change the SHARED VALIDATION block in Code.gs and run the tool again.
 // ==== BEGIN SHARED VALIDATION ====
 var FORM_VERSION = 'drive-2026-12-06b';
-var CONSENT_VERSION = 'consent-drive-2026-12-06b';
+var CONSENT_VERSION = 'consent-drive-2026-12-07';
+// Earlier statements still accepted: consent-drive-2026-12-06b is the same statement under the project's earlier
+// name, so a page opened before the rename can still submit until it is reloaded.
+var CONSENT_ALSO_ACCEPTED = ['consent-drive-2026-12-06b'];
 var CONSENT_TEXT = [
-  'I agree to take part in the VRI-Food data collection.',
+  'I agree to take part in the Dishprint data collection.',
   'What is uploaded: the photos I add, my collector code, and what I enter about this dish (its name, ingredients, weights and cooking details).',
-  'Purpose: the research team uses it to check and improve how VRI-Food estimates food and nutrition from photos.',
+  'Purpose: the research team uses it to check and improve how Dishprint estimates food and nutrition from photos.',
   'Names, phone numbers, email addresses and other contact details are not collected. I will keep faces and other identifying details out of the photos.',
   'The data is stored in Google Drive under the project lead\'s account.',
   'I can ask the project lead to delete a submission within 30 days by quoting my collector code.'
@@ -246,7 +249,7 @@ function validate(meta) {
 
   if (!isPlainObject_(meta.consent) || meta.consent.given !== true) {
     errors.push('Please read the consent statement and tick the box before submitting.');
-  } else if (meta.consent.version !== CONSENT_VERSION) {
+  } else if (meta.consent.version !== CONSENT_VERSION && CONSENT_ALSO_ACCEPTED.indexOf(meta.consent.version) < 0) {
     errors.push('The consent statement has changed. Reload the page, read it again and tick the box.');
   }
   if (typeof meta.prefilled_from_analysis !== 'boolean') {
